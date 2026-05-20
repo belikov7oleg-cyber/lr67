@@ -20,9 +20,9 @@
 # # 7. (Опционально) Выведем сообщение пользователю
 # print("График сохранён как my_plot.png")
 
-from sklearn. datasets import make_blobs
+from sklearn.datasets import make_blobs
 import pandas as pd
 dataset, classes = make_blobs(n_samples=200, n_features=2,
-centers=4, cluster_std=0.5, random_state=0)
-df = pd. DataFrame(dataset, columns=['var1', 'var2'])
+                              centers=4, cluster_std=0.5, random_state=0)
+df = pd.DataFrame(dataset, columns=['var1', 'var2'])
 print(df.head(2))
