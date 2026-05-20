@@ -66,3 +66,7 @@ print(kmeans.labels_)
 print(kmeans.cluster_centers_)
 print(kmeans.inertia_)
 print(kmeans.n_iter_)
+
+from collections import Counter
+counts = Counter(kmeans.labels_)
+print(counts)
