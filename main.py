@@ -1,72 +1,332 @@
-# # 1. Переключаем бэкенд на 'Agg' — неинтерактивный, умеет только сохранять в файлы
-# import matplotlib
-# matplotlib.use('Agg')   # ЭТА СТРОКА ДОЛЖНА БЫТЬ ДО ИМПОРТА pyplot
+# ============================================================
+# БЛОК ИМПОРТА БИБЛИОТЕК
+# ============================================================
 
-# # 2. Теперь можно импортировать pyplot
-# import matplotlib.pyplot as plt
-
-# # 3. Создаём фигуру и оси
-# fig, ax = plt.subplots()
-
-# # 4. Строим график
-# ax.plot([1, 2, 3, 4], [1, 4, 2, 5])
-
-# # 5. Подписываем ось Y
-# plt.ylabel('some numbers')
-
-# # 6. Вместо plt.show() сохраняем график в файл
-# plt.savefig('my_plot.png')
-
-# # 7. (Опционально) Выведем сообщение пользователю
-# print("График сохранён как my_plot.png")
-
-# from sklearn. datasets import make_blobs
-# import pandas as pd
-# dataset, classes = make_blobs(n_samples=200, n_features=2,
-# centers=4, cluster_std=0.5, random_state=0)
-# df = pd. DataFrame(dataset, columns=['var1', 'var2'])
-# print(df.head(2))
-
-# from yellowbrick.cluster import KElbowVisualizer 
-# from sklearn.cluster import KMeans
-# model = KMeans()
-# visualizer = KElbowVisualizer(model, k=(1,12)).fit(df)
-# visualizer.show()
-
-import matplotlib
-matplotlib.use('Agg')
+import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 
-from sklearn.datasets import make_blobs
+from mpl_toolkits.mplot3d import Axes3D
+
 from sklearn.cluster import KMeans
-import pandas as pd
+from sklearn.metrics import silhouette_score
 
-dataset, classes = make_blobs(n_samples=200, n_features=2,
-                              centers=4, cluster_std=0.5, random_state=0)
-df = pd.DataFrame(dataset, columns=['var1', 'var2'])
-print(df.head(2))
 
-inertias = []
-k_range = range(1, 12)
-for k in k_range:
-    model = KMeans(n_clusters=k, random_state=0)
-    model.fit(df)
-    inertias.append(model.inertia_)
+# ============================================================
+# БЛОК ГЕНЕРАЦИИ ИСХОДНЫХ ДАННЫХ
+# ============================================================
 
-plt.figure()
-plt.plot(list(k_range), inertias, 'bo-')
-plt.xlabel('k')
-plt.ylabel('Inertia')
-plt.title('Elbow Method')
-plt.savefig('elbow_plot.png')
-print("Elbow plot saved as elbow_plot.png")
+# Фиксация случайности
+np.random.seed(42)
 
-kmeans = KMeans(n_clusters=4, init='k-means++', random_state=0).fit(df)
-print(kmeans.labels_)
+# Количество записей
+n_samples = 300
+
+# Первый параметр [0.01 ; 1]
+param1 = np.random.uniform(
+    0.01,
+    1,
+    n_samples
+)
+
+# Второй параметр [1 ; 300]
+param2 = np.random.uniform(
+    1,
+    300,
+    n_samples
+)
+
+# Третий параметр — города
+cities = np.random.choice(
+    ['Самара', 'Тольятти', 'Москва'],
+    n_samples
+)
+
+# Создание DataFrame
+data = pd.DataFrame({
+    'Параметр1': param1,
+    'Параметр2': param2,
+    'Город': cities
+})
+
+
+# ============================================================
+# БЛОК КОДИРОВАНИЯ КАТЕГОРИАЛЬНЫХ ДАННЫХ
+# ============================================================
+
+# One-Hot Encoding городов
+city_dummies = pd.get_dummies(
+    data['Город'],
+    prefix='Город'
+)
+
+# Объединение данных
+data_encoded = pd.concat(
+    [data[['Параметр1', 'Параметр2']], city_dummies],
+    axis=1
+)
+
+# Формирование массива признаков
+X = data_encoded.values
+
+
+# ============================================================
+# БЛОК ВЫВОДА ИСХОДНЫХ ДАННЫХ
+# ============================================================
+
+print("\nИСХОДНЫЕ ДАННЫЕ:\n")
+print(data)
+
+print("\nЗАКОДИРОВАННЫЕ ДАННЫЕ:\n")
+print(data_encoded)
+
+
+# ============================================================
+# БЛОК ПОИСКА ОПТИМАЛЬНОГО КОЛИЧЕСТВА КЛАСТЕРОВ
+# ============================================================
+
+wcss = []
+
+for i in range(1, 11):
+
+    kmeans = KMeans(
+        n_clusters=i,
+        init='k-means++',
+        random_state=42,
+        n_init=10
+    )
+
+    kmeans.fit(X)
+
+    wcss.append(kmeans.inertia_)
+
+
+# ============================================================
+# БЛОК ВИЗУАЛИЗАЦИИ МЕТОДА ЛОКТЯ
+# ============================================================
+
+plt.figure(figsize=(8, 5))
+
+plt.plot(
+    range(1, 11),
+    wcss,
+    marker='o'
+)
+
+plt.title('Метод локтя')
+
+plt.xlabel('Количество кластеров')
+
+plt.ylabel('WCSS')
+
+plt.grid(True)
+
+# Сохранение графика
+plt.savefig('elbow_method.png')
+
+plt.close()
+
+
+# ============================================================
+# БЛОК ОБУЧЕНИЯ МОДЕЛИ KMEANS
+# ============================================================
+
+optimal_clusters = 3
+
+kmeans = KMeans(
+    n_clusters=optimal_clusters,
+    init='k-means++',
+    random_state=42,
+    n_init=10
+)
+
+# Кластеризация
+y_kmeans = kmeans.fit_predict(X)
+
+
+# ============================================================
+# БЛОК ОЦЕНКИ КАЧЕСТВА КЛАСТЕРИЗАЦИИ
+# ============================================================
+
+silhouette = silhouette_score(
+    X,
+    y_kmeans
+)
+
+
+# ============================================================
+# БЛОК ВЫВОДА РЕЗУЛЬТАТОВ
+# ============================================================
+
+print("\nПРЕДСКАЗАННЫЕ КЛАСТЕРЫ:\n")
+print(y_kmeans)
+
+print("\nКООРДИНАТЫ ЦЕНТРОИДОВ:\n")
 print(kmeans.cluster_centers_)
+
+print("\nВНУТРИКЛАСТЕРНАЯ СУММА КВАДРАТОВ:")
 print(kmeans.inertia_)
+
+print("\nКОЛИЧЕСТВО ИТЕРАЦИЙ:")
 print(kmeans.n_iter_)
 
-from collections import Counter
-counts = Counter(kmeans.labels_)
-print(counts)
+print("\nSILHOUETTE SCORE:")
+print(silhouette)
+
+# Размеры кластеров
+unique, counts = np.unique(
+    y_kmeans,
+    return_counts=True
+)
+
+print("\nРАЗМЕР КАЖДОГО КЛАСТЕРА:")
+
+for cluster, size in zip(unique, counts):
+    print(f"Кластер {cluster}: {size} элементов")
+
+
+# ============================================================
+# БЛОК ПОДГОТОВКИ 3D ВИЗУАЛИЗАЦИИ
+# ============================================================
+
+# Создание числовой оси городов ТОЛЬКО для отображения
+city_mapping = {
+    'Москва': 0,
+    'Самара': 1,
+    'Тольятти': 2
+}
+
+z_values = data['Город'].map(
+    city_mapping
+)
+
+
+# ============================================================
+# БЛОК 3D ВИЗУАЛИЗАЦИИ
+# ============================================================
+
+fig = plt.figure(figsize=(11, 8))
+
+ax = fig.add_subplot(
+    111,
+    projection='3d'
+)
+
+# ------------------------------------------------------------
+# Построение точек кластеров
+# ------------------------------------------------------------
+scatter = ax.scatter(
+    data['Параметр1'],
+    data['Параметр2'],
+    z_values,
+    c=y_kmeans,
+    cmap='viridis',
+    s=50
+)
+
+# ------------------------------------------------------------
+# Построение центроидов
+# ------------------------------------------------------------
+centroids = ax.scatter(
+    kmeans.cluster_centers_[:, 0],
+    kmeans.cluster_centers_[:, 1],
+    [0.5] * optimal_clusters,
+    s=300,
+    c='red',
+    marker='X',
+    label='Центроиды'
+)
+
+# ------------------------------------------------------------
+# Подписи осей
+# ------------------------------------------------------------
+ax.set_xlabel('Параметр 1')
+
+ax.set_ylabel('Параметр 2')
+
+ax.set_zlabel('Город')
+
+# ------------------------------------------------------------
+# Подписи городов по оси Z
+# ------------------------------------------------------------
+ax.set_zticks([0, 1, 2])
+
+ax.set_zticklabels([
+    'Москва',
+    'Самара',
+    'Тольятти'
+])
+
+# ------------------------------------------------------------
+# Заголовок графика
+# ------------------------------------------------------------
+ax.set_title(
+    '3D кластеризация данных методом KMeans'
+)
+
+# ------------------------------------------------------------
+# СОЗДАНИЕ ЛЕГЕНДЫ ЦВЕТОВ КЛАСТЕРОВ
+# ------------------------------------------------------------
+
+# Получение цветов кластеров
+colors = scatter.cmap(
+    scatter.norm(
+        np.unique(y_kmeans)
+    )
+)
+
+# Создание элементов легенды
+cluster_labels = []
+
+for i, color in enumerate(colors):
+
+    cluster_labels.append(
+        plt.Line2D(
+            [0],
+            [0],
+            marker='o',
+            color='w',
+            markerfacecolor=color,
+            markersize=10,
+            label=f'Кластер {i}'
+        )
+    )
+
+# Добавление центроидов в легенду
+cluster_labels.append(
+    plt.Line2D(
+        [0],
+        [0],
+        marker='X',
+        color='w',
+        markerfacecolor='red',
+        markersize=12,
+        label='Центроиды'
+    )
+)
+
+# ------------------------------------------------------------
+# Отображение легенды
+# ------------------------------------------------------------
+ax.legend(
+    handles=cluster_labels,
+    loc='upper right'
+)
+
+# ------------------------------------------------------------
+# Сохранение графика
+# ------------------------------------------------------------
+plt.savefig('kmeans_3d_clusters.png')
+
+plt.close()
+
+
+# ============================================================
+# БЛОК ЗАВЕРШЕНИЯ ПРОГРАММЫ
+# ============================================================
+
+print("\nГРАФИКИ СОХРАНЕНЫ:")
+
+print("- elbow_method.png")
+
+print("- kmeans_3d_clusters.png")
